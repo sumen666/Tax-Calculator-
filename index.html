@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>厂房税收计算器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#64748b',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                        info: '#06b6d4',
+                        light: '#f8fafc',
+                        dark: '#1e293b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .input-focus {
+                @apply focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200;
+            }
+            .card-shadow {
+                @apply shadow-lg hover:shadow-xl transition-shadow duration-300;
+            }
+            .btn-primary {
+                @apply bg-primary hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+            }
+            .btn-secondary {
+                @apply bg-secondary hover:bg-slate-600 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200;
+            }
+            .result-highlight {
+                @apply text-lg font-bold text-primary;
+            }
+            .tax-highlight {
+                @apply text-lg font-bold text-danger;
+            }
+            .save-highlight {
+                @apply text-lg font-bold text-success;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- 标题区域 -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-2">厂房税收计算器</h1>
+            <p class="text-gray-600">快速计算购买厂房相关税费及抵扣金额</p>
+        </div>
+
+        <!-- 主内容区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 输入表单卡片 -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-xl p-6 card-shadow">
+                    <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                        <i class="fa fa-calculator mr-2 text-primary"></i>输入参数
+                    </h2>
+                    <form id="taxCalculatorForm" class="space-y-6">
+                        <div>
+                            <label for="area" class="block text-sm font-medium text-gray-700 mb-1">
+                                面积（平方米）<span class="text-danger">*</span>
+                            </label>
+                            <input type="number" id="area" name="area" step="0.01" min="0" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg input-focus"
+                                placeholder="请输入厂房建筑面积">
+                        </div>
+                        
+                        <div>
+                            <label for="price" class="block text-sm font-medium text-gray-700 mb-1">
+                                单价（元/平方米）<span class="text-danger">*</span>
+                            </label>
+                            <input type="number" id="price" name="price" step="0.01" min="0" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg input-focus"
+                                placeholder="请输入单价">
+                        </div>
+                        
+                        <div>
+                            <label for="plotRatio" class="block text-sm font-medium text-gray-700 mb-1">
+                                容积率 <span class="text-danger">*</span>
+                            </label>
+                            <select id="plotRatio" name="plotRatio" required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg input-focus">
+                                <option value="">请选择容积率</option>
+                                <option value="3.08">3.08</option>
+                                <option value="2.31">2.31</option>
+                            </select>
+                        </div>
+
+                        <div class="pt-4">
+                            <button type="submit" class="btn-primary w-full flex justify-center items-center">
+                                <i class="fa fa-calculator mr-2"></i>开始计算
+                            </button>
+                        </div>
+
+                        <div>
+                            <button type="reset" class="btn-secondary w-full flex justify-center items-center">
+                                <i class="fa fa-refresh mr-2"></i>重置
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 说明卡片 -->
+                <div class="bg-white rounded-xl p-6 card-shadow mt-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                        <i class="fa fa-info-circle mr-2 text-info"></i>使用说明
+                    </h3>
+                    <ul class="text-sm text-gray-600 space-y-2">
+                        <li><i class="fa fa-check-circle text-success mr-1"></i> 请填写面积、单价，并选择容积率</li>
+                        <li><i class="fa fa-check-circle text-success mr-1"></i> 系统将自动计算相关税费和抵扣金额</li>
+                        <li><i class="fa fa-check-circle text-success mr-1"></i> 结果可一键复制或导出</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 计算结果卡片 -->
+            <div class="lg:col-span-2">
+                <div id="resultsCard" class="bg-white rounded-xl p-6 card-shadow hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-gray-800 flex items-center">
+                            <i class="fa fa-bar-chart mr-2 text-primary"></i>计算结果
+                        </h2>
+                        <div class="flex space-x-2">
+                            <button id="copyResults" class="btn-secondary text-sm py-1 px-3 flex items-center">
+                                <i class="fa fa-copy mr-1"></i>复制
+                            </button>
+                            <button id="exportResults" class="btn-primary text-sm py-1 px-3 flex items-center">
+                                <i class="fa fa-download mr-1"></i>导出
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 基本信息 -->
+                    <div class="mb-6 pb-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-700 mb-4">基本信息</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <p class="text-sm text-gray-600">面积</p>
+                                <p id="resultArea" class="result-highlight"></p>
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <p class="text-sm text-gray-600">单价</p>
+                                <p id="resultPrice" class="result-highlight"></p>
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <p class="text-sm text-gray-600">容积率</p>
+                                <p id="resultPlotRatio" class="result-highlight"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 价格信息 -->
+                    <div class="mb-6 pb-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-700 mb-4">价格信息</h3>
+                        <div class="bg-gray-50 p-4 rounded-lg mb-4">
+                            <div class="flex justify-between items-center">
+                                <p class="text-gray-700">总价</p>
+                                <p id="resultTotalPrice" class="result-highlight"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 税费信息 -->
+                    <div class="mb-6 pb-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-700 mb-4">税费信息</h3>
+                        <div class="space-y-4">
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <div class="flex justify-between items-center">
+                                    <p class="text-gray-700">契税（一次性）</p>
+                                    <p id="resultDeedTax" class="tax-highlight"></p>
+                                </div>
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <div class="flex justify-between items-center">
+                                    <p class="text-gray-700">印花税（一次性）</p>
+                                    <p id="resultStampTax" class="tax-highlight"></p>
+                                </div>
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <p class="text-gray-700 font-medium mb-2">房产税（二选一）</p>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <p class="text-sm text-gray-600 mb-1">从价计征</p>
+                                        <p id="resultPropertyTaxFromValue" class="tax-highlight"></p>
+                                    </div>
+                                    <div>
+                                        <p class="text-sm text-gray-600 mb-1">从租计征</p>
+                                        <p id="resultPropertyTaxFromRent" class="tax-highlight"></p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <div class="flex justify-between items-center">
+                                    <p class="text-gray-700">土地使用税</p>
+                                    <p id="resultLandUseTax" class="tax-highlight"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 总税收对比 -->
+                    <div class="mb-6 pb-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-700 mb-4">总税收对比（每年缴纳）</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="bg-gray-50 p-4 rounded-lg border-l-4 border-warning">
+                                <p class="text-sm text-gray-600 mb-1">从价计征总税收</p>
+                                <p id="resultTotalTaxFromValue" class="tax-highlight"></p>
+                                <p class="text-xs text-gray-500 mt-1">房产税(从价) + 土地使用税</p>
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-lg border-l-4 border-danger">
+                                <p class="text-sm text-gray-600 mb-1">从租计征总税收</p>
+                                <p id="resultTotalTaxFromRent" class="tax-highlight"></p>
+                                <p class="text-xs text-gray-500 mt-1">房产税(从租) + 土地使用税</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 抵扣信息 -->
+                    <div class="mb-6 pb-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-700 mb-4">抵扣信息</h3>
+                        <div class="space-y-4">
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <div class="flex justify-between items-center">
+                                    <p class="text-gray-700">厂房发票进项抵扣增值税额</p>
+                                    <p id="resultVATDeduction" class="save-highlight"></p>
+                                </div>
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-lg">
+                                <div class="flex justify-between items-center">
+                                    <p class="text-gray-700">固定资产折旧抵扣企业所得税额</p>
+                                    <p id="resultDepreciationDeduction" class="save-highlight"></p>
+                                </div>
+                            </div>
+                            <div class="bg-gray-50 p-4 rounded-lg border-l-4 border-success">
+                                <div class="flex justify-between items-center">
+                                    <p class="text-gray-700 font-medium">厂房抵扣节约总税收</p>
+                                    <p id="resultTotalSavings" class="save-highlight text-xl"></p>
+                                </div>
+                                <p class="text-xs text-gray-500 mt-1">增值税抵扣 + 企业所得税抵扣</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 税收建议 -->
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-700 mb-4">税收建议</h3>
+                        <div id="taxAdvice" class="bg-blue-50 border-l-4 border-primary p-4 rounded-lg">
+                            <!-- 建议内容将通过JavaScript动态生成 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 初始提示卡片 -->
+                <div id="initialCard" class="bg-white rounded-xl p-6 card-shadow flex flex-col items-center justify-center h-full">
+                    <img src="https://img.icons8.com/pastel-glyph/64/000000/calculator--v2.png" alt="计算器图标" class="w-24 h-24 mb-6 opacity-70">
+                    <h3 class="text-xl font-semibold text-gray-700 mb-2">开始计算</h3>
+                    <p class="text-gray-500 text-center">请在左侧填写厂房面积、单价并选择容积率，<br>然后点击"开始计算"按钮查看结果</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 页脚 -->
+        <footer class="mt-12 text-center text-gray-500 text-sm">
+            <p>© 2026 厂房税收计算器 | 仅供参考，实际税费以税务部门核算为准</p>
+        </footer>
+    </div>
+
+    <!-- 成功提示模态框 -->
+    <div id="successModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+            <div class="text-center">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-100 text-success mb-4">
+                    <i class="fa fa-check-circle text-3xl"></i>
+                </div>
+                <h3 class="text-xl font-semibold text-gray-800 mb-2" id="modalTitle">操作成功</h3>
+                <p class="text-gray-600 mb-6" id="modalMessage">您的操作已成功完成</p>
+                <button id="closeModal" class="btn-primary">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const form = document.getElementById('taxCalculatorForm');
+            const resultsCard = document.getElementById('resultsCard');
+            const initialCard = document.getElementById('initialCard');
+            const copyButton = document.getElementById('copyResults');
+            const exportButton = document.getElementById('exportResults');
+            const successModal = document.getElementById('successModal');
+            const closeModal = document.getElementById('closeModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalMessage = document.getElementById('modalMessage');
+
+            // 表单提交事件
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // 获取输入值
+                const area = parseFloat(document.getElementById('area').value);
+                const price = parseFloat(document.getElementById('price').value);
+                const plotRatio = parseFloat(document.getElementById('plotRatio').value);
+                
+                // 计算各项税费
+                const totalPrice = area * price;
+                const deedTax = totalPrice / 1.09 * 0.03;
+                const propertyTaxFromValue = totalPrice / 1.09 * 0.0084;
+                const propertyTaxFromRent = area * 6 * 12 * 0.12;
+                const landUseTax = area / plotRatio * 3;
+                const vatDeduction = totalPrice / 1.09 * 0.09;
+                const depreciationDeduction = totalPrice / 1.09 * 0.95 * 0.25;
+                const stampTax = totalPrice * 0.0005;
+                const totalTaxFromValue = propertyTaxFromValue + landUseTax;
+                const totalTaxFromRent = propertyTaxFromRent + landUseTax;
+                const totalSavings = vatDeduction + depreciationDeduction;
+                
+                // 更新结果显示
+                document.getElementById('resultArea').textContent = area.toLocaleString() + ' 平方米';
+                document.getElementById('resultPrice').textContent = price.toLocaleString() + ' 元/平方米';
+                document.getElementById('resultPlotRatio').textContent = plotRatio;
+                document.getElementById('resultTotalPrice').textContent = (totalPrice / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultDeedTax').textContent = (deedTax / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultPropertyTaxFromValue').textContent = (propertyTaxFromValue / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultPropertyTaxFromRent').textContent = (propertyTaxFromRent / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultLandUseTax').textContent = (landUseTax / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultStampTax').textContent = (stampTax / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultTotalTaxFromValue').textContent = (totalTaxFromValue / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultTotalTaxFromRent').textContent = (totalTaxFromRent / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultVATDeduction').textContent = (vatDeduction / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultDepreciationDeduction').textContent = (depreciationDeduction / 10000).toFixed(2) + ' 万元';
+                document.getElementById('resultTotalSavings').textContent = (totalSavings / 10000).toFixed(2) + ' 万元';
+                
+                // 生成税收建议
+                generateTaxAdvice(totalTaxFromValue, totalTaxFromRent, totalSavings, totalPrice);
+                
+                // 显示结果卡片，隐藏初始提示
+                resultsCard.classList.remove('hidden');
+                initialCard.classList.add('hidden');
+                
+                // 平滑滚动到结果区域
+                resultsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+            
+            // 生成税收建议
+            function generateTaxAdvice(totalTaxFromValue, totalTaxFromRent, totalSavings, totalPrice) {
+                const adviceElement = document.getElementById('taxAdvice');
+                let adviceHTML = '';
+                
+                // 比较从价计征和从租计征
+                if (totalTaxFromValue < totalTaxFromRent) {
+                    adviceHTML += `<p class="mb-2"><i class="fa fa-lightbulb-o text-warning mr-2"></i><strong>计征方式建议：</strong>从价计征方式税负较轻，比从租计征每年可节省约 <span class="text-success font-bold">${((totalTaxFromRent - totalTaxFromValue)/10000).toFixed(2)} 万元</span>。</p>`;
+                } else {
+                    adviceHTML += `<p class="mb-2"><i class="fa fa-lightbulb-o text-warning mr-2"></i><strong>计征方式建议：</strong>从租计征方式税负较轻，比从价计征每年可节省约 <span class="text-success font-bold">${((totalTaxFromValue - totalTaxFromRent)/10000).toFixed(2)} 万元</span>。</p>`;
+                }
+                
+                // 抵扣建议
+                const savingsRate = (totalSavings / totalPrice * 100).toFixed(2);
+                adviceHTML += `<p class="mb-2"><i class="fa fa-lightbulb-o text-warning mr-2"></i><strong>抵扣建议：</strong>购买厂房可获得总价 <span class="text-success font-bold">${savingsRate}%</span> 的税收抵扣，建议充分利用增值税进项抵扣和固定资产折旧抵扣政策。</p>`;
+                
+                // 其他建议
+                adviceHTML += `<p><i class="fa fa-info-circle text-info mr-2"></i><strong>温馨提示：</strong>以上计算结果仅供参考，实际税费以税务部门核算为准。建议咨询专业税务顾问，制定最优税收筹划方案。</p>`;
+                
+                adviceElement.innerHTML = adviceHTML;
+            }
+            
+            // 复制结果按钮点击事件
+            copyButton.addEventListener('click', function() {
+                const resultText = collectResultText();
+                navigator.clipboard.writeText(resultText).then(function() {
+                    showSuccessModal('复制成功', '计算结果已成功复制到剪贴板');
+                }).catch(function(err) {
+                    showSuccessModal('复制失败', '无法复制结果，请手动选择并复制');
+                    console.error('复制失败:', err);
+                });
+            });
+            
+            // 导出结果按钮点击事件
+            exportButton.addEventListener('click', function() {
+                const resultText = collectResultText();
+                const blob = new Blob([resultText], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `厂房税收计算结果_${new Date().toISOString().split('T')[0]}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showSuccessModal('导出成功', '计算结果已成功导出为文本文件');
+            });
+            
+            // 收集结果文本
+            function collectResultText() {
+                const area = parseFloat(document.getElementById('area').value) || 0;
+                const price = parseFloat(document.getElementById('price').value) || 0;
+                const plotRatio = parseFloat(document.getElementById('plotRatio').value) || 1;
+                
+                // 计算各项税费，确保所有值都是有效的数字
+                const totalPrice = area * price;
+                const deedTax = totalPrice / 1.09 * 0.03;
+                const propertyTaxFromValue = totalPrice / 1.09 * 0.0084;
+                const propertyTaxFromRent = area * 6 * 12 * 0.12;
+                const landUseTax = plotRatio > 0 ? area / plotRatio * 3 : 0;
+                const vatDeduction = totalPrice / 1.09 * 0.09;
+                const depreciationDeduction = totalPrice / 1.09 * 0.95 * 0.25;
+                const stampTax = totalPrice * 0.0005;
+                const totalTaxFromValue = propertyTaxFromValue + landUseTax;
+                const totalTaxFromRent = propertyTaxFromRent + landUseTax;
+                const totalSavings = vatDeduction + depreciationDeduction;
+                
+                let text = `厂房税收计算结果\n`;
+                text += `==================\n\n`;
+                text += `基本信息：\n`;
+                text += `- 面积：${area} 平方米\n`;
+                text += `- 单价：${price} 元/平方米\n`;
+                text += `- 容积率：${plotRatio}\n\n`;
+                text += `价格信息：\n`;
+                text += `- 总价：${(totalPrice/10000).toFixed(2)} 万元\n\n`;
+                text += `税费信息：\n`;
+                text += `- 契税：${(deedTax/10000).toFixed(2)} 万元\n`;
+                text += `- 房产税-从价计征：${(propertyTaxFromValue/10000).toFixed(2)} 万元/年\n`;
+                text += `- 房产税-从租计征：${(propertyTaxFromRent/10000).toFixed(2)} 万元/年\n`;
+                text += `- 土地使用税：${(landUseTax/10000).toFixed(2)} 万元/年\n\n`;
+                text += `总税收对比（万元/年）：\n`;
+                text += `- 从价计征总税收：${(totalTaxFromValue/10000).toFixed(2)} 万元\n`;
+                text += `- 从租计征总税收：${(totalTaxFromRent/10000).toFixed(2)} 万元\n\n`;
+                text += `抵扣信息：\n`;
+                text += `- 厂房发票进项抵扣增值税额：${(vatDeduction/10000).toFixed(2)} 万元\n`;
+                text += `- 固定资产折旧抵扣企业所得税额：${(depreciationDeduction/10000).toFixed(2)} 万元\n`;
+                text += `- 厂房抵扣节约总税收：${(totalSavings/10000).toFixed(2)} 万元\n\n`;
+                text += `计算时间：${new Date().toLocaleString()}\n`;
+                text += `注：本计算结果仅供参考，实际税费以税务部门核算为准。`;
+                
+                return text;
+            }
+            
+            // 显示成功提示模态框
+            function showSuccessModal(title, message) {
+                modalTitle.textContent = title;
+                modalMessage.textContent = message;
+                successModal.classList.remove('hidden');
+            }
+            
+            // 关闭模态框
+            closeModal.addEventListener('click', function() {
+                successModal.classList.add('hidden');
+            });
+            
+            // 点击模态框外部关闭
+            successModal.addEventListener('click', function(e) {
+                if (e.target === successModal) {
+                    successModal.classList.add('hidden');
+                }
+            });
+
+            // 输入框实时验证
+            const inputs = form.querySelectorAll('input[type="number"]');
+            inputs.forEach(input => {
+                input.addEventListener('input', function() {
+                    // 保存当前光标位置
+                    const cursorPosition = this.selectionStart;
+                    const originalValue = this.value;
+                    
+                    // 只允许输入数字和小数点
+                    let newValue = originalValue.replace(/[^\d.]/g, '');
+                    
+                    // 确保只有一个小数点
+                    const parts = newValue.split('.');
+                    if (parts.length > 2) {
+                        newValue = parts[0] + '.' + parts.slice(1).join('');
+                    }
+                    
+                    // 限制小数位数为2位
+                    if (parts.length === 2 && parts[1].length > 2) {
+                        newValue = parts[0] + '.' + parts[1].substring(0, 2);
+                    }
+                    
+                    // 只有当值发生变化时才更新，避免光标跳动
+                    if (newValue !== originalValue) {
+                        this.value = newValue;
+                        
+                        // 尝试恢复光标位置
+                        // 计算新值和旧值的长度差
+                        const lengthDiff = newValue.length - originalValue.length;
+                        // 设置新的光标位置，确保不超出范围
+                        this.setSelectionRange(
+                            Math.max(0, Math.min(cursorPosition + lengthDiff, newValue.length)),
+                            Math.max(0, Math.min(cursorPosition + lengthDiff, newValue.length))
+                        );
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
